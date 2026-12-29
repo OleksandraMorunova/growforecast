@@ -1,0 +1,7 @@
+<template>
+  <div class="auth-branches" aria-hidden="true">
+    <svg class="auth-branch auth-branch-left" viewBox="0 0 320 720" fill="none"><path class="auth-stem" d="M42 738C78 610 71 479 139 361C194 266 193 143 267 15"/><path class="auth-twig twig-1" d="M104 469C45 442 25 397 17 350"/><path class="auth-twig twig-2" d="M145 348C100 315 85 271 88 220"/><path class="auth-twig twig-3" d="M188 247C239 218 264 174 275 125"/><path class="auth-twig twig-4" d="M80 586C137 559 164 516 174 469"/><path class="auth-leaf leaf-1" d="M18 350C5 342 7 326 19 315c8 14 9 25-1 35Z"/><path class="auth-leaf leaf-2" d="M88 220c-10-11-5-26 10-34 3 15 0 26-10 34Z"/><path class="auth-leaf leaf-3" d="M275 126c-2-15 9-26 26-25-5 15-13 23-26 25Z"/><path class="auth-leaf leaf-4" d="M173 469c0-15 12-25 29-22-7 14-16 22-29 22Z"/></svg>
+    <svg class="auth-branch auth-branch-right" viewBox="0 0 320 720" fill="none"><path class="auth-stem" d="M42 738C78 610 71 479 139 361C194 266 193 143 267 15"/><path class="auth-twig twig-2" d="M145 348C100 315 85 271 88 220"/><path class="auth-twig twig-3" d="M188 247C239 218 264 174 275 125"/><path class="auth-twig twig-4" d="M80 586C137 559 164 516 174 469"/><path class="auth-leaf leaf-2" d="M88 220c-10-11-5-26 10-34 3 15 0 26-10 34Z"/><path class="auth-leaf leaf-3" d="M275 126c-2-15 9-26 26-25-5 15-13 23-26 25Z"/><path class="auth-leaf leaf-4" d="M173 469c0-15 12-25 29-22-7 14-16 22-29 22Z"/></svg>
+    <span class="auth-seed seed-1"/><span class="auth-seed seed-2"/><span class="auth-seed seed-3"/>
+  </div>
+</template>

@@ -1,0 +1,39 @@
+<script setup lang="ts">
+const { ot, dateTime: opsDateTime, date: opsDate } = useOpsLocale()
+definePageMeta({layout:'ops'})
+useSeoMeta({title:'Operations overview | GrowForecast',robots:'noindex,nofollow'})
+const ops=useOps(),days=ref(30)
+const {data,refresh,pending,error}=await useAsyncData('ops-dashboard',()=>ops.request<any>(`/dashboard?days=${days.value}`))
+watch(days,()=>refresh())
+const cards=computed(()=>data.value?[
+  {label:'Users',value:data.value.totals.users,help:'Customer accounts',icon:'i-lucide-users'},
+  {label:'Nurseries',value:data.value.totals.nurseries,help:'Workspaces created',icon:'i-lucide-warehouse'},
+  {label:'Active nurseries',value:data.value.totals.active_nurseries,help:'Used GrowForecast in 30 days',icon:'i-lucide-activity'},
+  {label:'Plants',value:data.value.totals.plants,help:'Across all nurseries',icon:'i-lucide-sprout'},
+  {label:'Active batches',value:data.value.totals.active_batches,help:'Growing or ready',icon:'i-lucide-layers-3'},
+  {label:'Open support',value:data.value.totals.open_tickets,help:'Needs a response',icon:'i-lucide-messages-square',alert:data.value.totals.open_tickets>0},
+  {label:'Unresolved errors',value:data.value.totals.unresolved_errors,help:'Needs investigation',icon:'i-lucide-triangle-alert',danger:data.value.totals.unresolved_errors>0},
+  {label:'Security events',value:data.value.totals.security_events,help:'Not reviewed',icon:'i-lucide-shield-alert',danger:data.value.totals.security_events>0}
+]:[])
+const trendMax=computed(()=>Math.max(1,...(data.value?.trend||[]).map((x:any)=>x.events)))
+const trendTotal=computed(()=>(data.value?.trend||[]).reduce((n:number,x:any)=>n+x.events,0))
+const funnelOrder:[string,string][]=[['user_registered','Registered users'],['nursery_created','Created nursery'],['plant_created','Created first plant'],['batch_created','Created a batch'],['forecast_viewed','Viewed forecast'],['planner_used','Used planner']]
+const retentionOrder:[string,string][]=[['active_today','Active today'],['active_7_days','Active in 7 days'],['active_30_days','Active in 30 days'],['returned_after_week','Returned after first week']]
+const planNames:Record<string,string>={free:'Free',grower:'Grower',pro:'Pro',business:'Business'}
+</script>
+<template>
+  <div>
+    <div class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-xs font-bold uppercase tracking-[.18em] text-moss-700 dark:text-moss-300">{{ot('systemOverview')}}</p><h1 class="mt-2 text-3xl font-semibold tracking-[-.04em] sm:text-4xl">{{ot('operations')}}</h1><p class="mt-2 text-sm text-stone-600 dark:text-stone-400">{{ot('operationsDescription')}}</p></div><label class="text-xs font-semibold text-stone-500 dark:text-stone-400">{{ot('reportingPeriod')}}<select v-model.number="days" class="ml-3 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 dark:border-white/10 dark:bg-[#191c18] dark:text-white"><option :value="7">{{ot('last7')}}</option><option :value="30">{{ot('last30')}}</option><option :value="90">{{ot('last90')}}</option></select></label></div>
+    <div v-if="pending" class="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><USkeleton v-for="n in 8" :key="n" class="h-32"/></div>
+    <div v-else-if="error" class="mt-7 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-700 dark:border-red-400/20 dark:bg-red-400/10 dark:text-red-200">{{ot('loadFailed')}}</div>
+    <template v-else>
+      <div class="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><article v-for="c in cards" :key="c.label" class="rounded-xl border p-4" :class="c.danger?'border-red-300 bg-red-50 dark:border-red-400/20 dark:bg-red-400/[.07]':c.alert?'border-amber-300 bg-amber-50 dark:border-amber-400/20 dark:bg-amber-400/[.06]':'border-stone-200 bg-white dark:border-white/10 dark:bg-[#191c18]'"><div class="flex items-start justify-between"><div><p class="text-sm font-medium text-stone-600 dark:text-stone-300">{{ot(c.label)}}</p><p class="mt-2 text-3xl font-semibold tabular-nums">{{c.value}}</p></div><span class="grid size-9 place-items-center rounded-lg bg-stone-100 text-stone-600 dark:bg-white/[.06] dark:text-stone-300"><UIcon :name="c.icon" class="size-4"/></span></div><p class="mt-3 text-xs text-stone-500 dark:text-stone-400">{{ot(c.help)}}</p></article></div>
+      <section class="mt-5 rounded-xl border border-stone-200 bg-white p-5 dark:border-white/10 dark:bg-[#191c18] sm:p-6"><div class="flex items-start justify-between gap-4"><div><h2 class="font-semibold">{{ot('productActivity')}}</h2><p class="mt-1 text-xs text-stone-500 dark:text-stone-400">{{ot('actionsPeriod')}}</p></div><div class="text-right"><p class="text-2xl font-semibold tabular-nums">{{trendTotal}}</p><p class="text-xs text-stone-500 dark:text-stone-400">{{ot('totalEvents')}}</p></div></div><div class="mt-7 flex h-44 items-end gap-1.5 border-b border-stone-200 dark:border-white/10"><div v-for="(d,i) in data?.trend" :key="d.date" class="group relative flex h-full min-w-1 flex-1 items-end"><div class="w-full rounded-t bg-moss-500/75 transition group-hover:bg-moss-400" :style="{height:`${Math.max(3,d.events/trendMax*100)}%`}"></div><div class="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-stone-950 px-2 py-1 text-[11px] text-white shadow-lg group-hover:block">{{d.date}} · {{d.events}} events</div><span v-if="i===0||i===data.trend.length-1||i===Math.floor(data.trend.length/2)" class="absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap text-[10px] text-stone-400">{{new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined,{month:'short',day:'numeric'})}}</span></div></div><div class="h-5"/></section>
+      <div class="mt-5 grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
+        <section class="rounded-xl border border-stone-200 bg-white p-5 dark:border-white/10 dark:bg-[#191c18] sm:p-6"><h2 class="font-semibold">{{ot('productFunnel')}}</h2><p class="mt-1 text-xs text-stone-500 dark:text-stone-400">{{ot('funnelHelp')}}</p><div class="mt-5 grid gap-2 sm:grid-cols-2"><div v-for="([key,label],i) in funnelOrder" :key="key" class="flex items-center gap-3 rounded-lg border border-stone-100 p-3 dark:border-white/[.06] dark:bg-white/[.02]"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-moss-100 text-xs font-bold text-moss-800 dark:bg-moss-300/15 dark:text-moss-300">{{i+1}}</span><div class="min-w-0 flex-1"><p class="truncate text-sm text-stone-600 dark:text-stone-300">{{ot(label)}}</p></div><strong class="tabular-nums">{{data?.funnel[key]||0}}</strong></div></div></section>
+        <section class="rounded-xl border border-stone-200 bg-white p-5 dark:border-white/10 dark:bg-[#191c18] sm:p-6"><h2 class="font-semibold">{{ot('retention')}}</h2><p class="mt-1 text-xs text-stone-500 dark:text-stone-400">{{ot('retentionHelp')}}</p><dl class="mt-5 grid grid-cols-2 gap-3"><div v-for="([key,label]) in retentionOrder" :key="key" class="rounded-lg bg-stone-50 p-3 dark:bg-white/[.04]"><dt class="text-xs leading-5 text-stone-500 dark:text-stone-400">{{ot(label)}}</dt><dd class="mt-1 text-2xl font-semibold tabular-nums">{{data?.retention[key]||0}}</dd></div></dl></section>
+      </div>
+      <section class="mt-5 rounded-xl border border-stone-200 bg-white p-5 dark:border-white/10 dark:bg-[#191c18] sm:p-6"><h2 class="font-semibold">{{ot('nurseriesByPlan')}}</h2><p class="mt-1 text-xs text-stone-500 dark:text-stone-400">{{ot('planHelp')}}</p><div class="mt-5 grid gap-3 sm:grid-cols-4"><div v-for="code in ['free','grower','pro','business']" :key="code" class="rounded-lg border border-stone-100 p-3 dark:border-white/[.06]"><p class="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">{{planNames[code]}}</p><p class="mt-2 text-2xl font-semibold tabular-nums">{{data?.plans[code]||0}}</p></div></div></section>
+    </template>
+  </div>
+</template>

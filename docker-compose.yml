@@ -1,0 +1,93 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: growforecast
+      POSTGRES_USER: growforecast
+      POSTGRES_PASSWORD: growforecast
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U growforecast"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+    user: "1000:1000"
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    environment:
+      DATABASE_URL: postgres://growforecast:growforecast@db:5432/growforecast?sslmode=disable
+      APP_ADDR: ":8080"
+      APP_ENV: development
+      APP_ALLOWED_ORIGIN: http://localhost:3000
+      LOG_LEVEL: info
+      LOG_DIR: /var/log/growforecast
+      LOG_TIMEZONE: Europe/Kyiv
+      APP_BASE_URL: http://localhost:3000
+      OPS_ENCRYPTION_KEY: ${OPS_ENCRYPTION_KEY:-development-only-change-before-production}
+      GOOGLE_OPS_CLIENT_ID: ${GOOGLE_OPS_CLIENT_ID:-}
+      GOOGLE_OPS_CLIENT_SECRET: ${GOOGLE_OPS_CLIENT_SECRET:-}
+      APPLE_OPS_CLIENT_ID: ${APPLE_OPS_CLIENT_ID:-}
+      APPLE_OPS_CLIENT_SECRET: ${APPLE_OPS_CLIENT_SECRET:-}
+      MAIL_FROM: ${MAIL_FROM:-support@growforecast.local}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-GrowForecast Support}
+      SUPPORT_REPLY_TO: ${SUPPORT_REPLY_TO:-}
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-log}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./logs:/var/log/growforecast
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      NUXT_API_BASE: http://backend:8080/api
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+  worker:
+    build:
+      context: ./backend
+    command: ["/growforecast-worker"]
+    user: "1000:1000"
+    environment:
+      DATABASE_URL: postgres://growforecast:growforecast@db:5432/growforecast?sslmode=disable
+      APP_ENV: development
+      APP_BASE_URL: http://localhost:3000
+      OPS_ENCRYPTION_KEY: ${OPS_ENCRYPTION_KEY:-development-only-change-before-production}
+      MAIL_FROM: ${MAIL_FROM:-support@growforecast.local}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-GrowForecast Support}
+      SUPPORT_REPLY_TO: ${SUPPORT_REPLY_TO:-}
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT:-log}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      JOB_COMPLETED_RETENTION: ${JOB_COMPLETED_RETENTION:-168h}
+      JOB_CANCELLED_RETENTION: ${JOB_CANCELLED_RETENTION:-336h}
+      JOB_FAILED_RETENTION: ${JOB_FAILED_RETENTION:-720h}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

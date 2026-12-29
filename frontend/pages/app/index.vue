@@ -1,0 +1,35 @@
+<script setup lang="ts">
+import type { Batch, ForecastResponse, Site } from '~/types/api'
+useSeoMeta({ title: 'Future Availability | GrowForecast', robots: 'noindex, nofollow' })
+const api = useApi()
+const { t, locale } = useLocale()
+const { ft } = useFeaturesLocale()
+const { data: forecast, pending, error, refresh } = await useAsyncData<ForecastResponse>('forecast', () => api.forecast())
+const { data: batches, error: batchError } = await useAsyncData<Batch[]>('dashboard-batches', () => api.batches())
+const { data: sites } = await useAsyncData<Site[]>('dashboard-sites', () => api.sites())
+const upcoming = computed(() => (batches.value || []).filter(b => b.status === 'growing' || b.status === 'ready').slice(0, 6))
+const space = computed(() => ({
+  used: (sites.value || []).reduce((n, s) => n + s.capacity.used, 0),
+  total: (sites.value || []).reduce((n, s) => n + s.capacity.total, 0),
+  available: (sites.value || []).reduce((n, s) => n + s.capacity.available, 0),
+  warnings: (sites.value || []).filter(s => s.capacity.occupancy_percent >= 90).length,
+}))
+const periods = computed(() => forecast.value?.rows.at(0)?.periods || [])
+const periodLabel = (label:string) => label === 'Now' ? t('now') : label.replace(' weeks', ` ${t('weeks')}`)
+const date = (v:string) => new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(v.slice(0,10) + 'T00:00:00Z'))
+const drilldown=ref<any[]|null>(null),drillTitle=ref('')
+const inspect=async(row:any,period:any)=>{drillTitle.value=`${row.plant_name} · ${period.label}`;try{drilldown.value=await api.forecastDrilldown(row.plant_id,period.date)}catch{drilldown.value=[]}}
+</script>
+<template><div class="app-page">
+  <div class="flex flex-wrap items-end justify-between gap-5"><div><p class="eyebrow">{{t('productionOverview')}}</p><h1 class="app-title mt-2">{{t('futureAvailability')}}</h1><p class="mt-2 text-sm text-stone-500">{{t('forecastCopy')}}</p></div><div class="flex gap-2"><UButton to="/app/batches/new" icon="i-lucide-plus">{{t('addBatch')}}</UButton><UButton to="/app/planner" color="neutral" variant="outline" icon="i-lucide-calendar-range">{{t('planProduction')}}</UButton></div></div>
+  <div v-if="pending" class="app-panel mt-7 p-5" aria-label="Loading production forecast"><USkeleton class="h-10 w-full" /><USkeleton class="mt-3 h-16 w-full" /><USkeleton class="mt-3 h-16 w-full" /></div>
+  <div v-else-if="error" class="app-panel mt-7 border-red-200 p-6"><div class="flex gap-3"><UIcon name="i-lucide-circle-alert" class="mt-0.5 size-5 text-red-600"/><div><p class="font-semibold text-red-900">The forecast could not be loaded.</p><p class="mt-1 text-sm text-red-700">Check the API connection and try again.</p><UButton class="mt-4" color="error" variant="soft" @click="refresh()">Try again</UButton></div></div></div>
+  <EmptyState v-else-if="!forecast?.rows.length" class="mt-7" title="No production forecast yet." description="Add your first plant and production batch to see what will be available in the coming weeks." action="Add first plant" to="/app/plants/new" />
+  <template v-else>
+    <div class="app-panel mt-7 hidden overflow-x-auto sm:block"><table class="data-table"><thead><tr><th>{{t('plant')}}</th><th v-for="period in periods" :key="period.label" class="text-right"><span class="block text-stone-700">{{period.label}}</span><span class="mt-1 block font-normal normal-case tracking-normal">{{date(period.date)}}</span></th></tr></thead><tbody><tr v-for="row in forecast.rows" :key="row.plant_id"><td class="min-w-56 font-semibold text-stone-900">{{row.plant_name}}</td><td v-for="period in row.periods" :key="period.label" class="tabular text-right text-base font-semibold"><button class="rounded px-2 py-1 hover:bg-moss-50 hover:text-moss-800" @click="inspect(row,period)">{{period.quantity.toLocaleString()}}</button></td></tr></tbody></table></div>
+    <section v-if="drilldown" class="app-panel mt-4 p-5"><div class="flex justify-between"><div><p class="eyebrow">{{ft('forecastDrilldown')}}</p><h2 class="mt-2 font-semibold">{{drillTitle}}</h2></div><UButton icon="i-lucide-x" color="neutral" variant="ghost" aria-label="Close" @click="drilldown=null"/></div><div class="mt-4 divide-y divide-stone-200 dark:divide-stone-700"><div v-for="item in drilldown" :key="item.batch_id" class="flex justify-between gap-4 py-3 text-sm"><span>{{ft('batch')}} #{{item.batch_id}} · {{item.site}} / {{item.growing_area}} · {{date(item.expected_ready_at)}}</span><strong>{{item.quantity.toLocaleString()}}</strong></div><p v-if="!drilldown.length" class="py-5 text-sm text-stone-500">{{ft('noContributors')}}</p></div></section>
+    <div class="mt-5 grid gap-3 sm:hidden"><article v-for="row in forecast.rows" :key="row.plant_id" class="app-panel p-4"><h2 class="font-semibold">{{row.plant_name}}</h2><div class="mt-4 grid grid-cols-5 gap-1"><div v-for="period in row.periods" :key="period.label" class="text-center"><p class="text-[.62rem] font-bold text-stone-400">{{period.label.replace(' weeks','w')}}</p><p class="tabular mt-1 text-base font-semibold">{{period.quantity}}</p></div></div></article></div>
+    <section v-if="sites?.length" class="app-panel mt-6 flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between"><div><p class="eyebrow">{{t('productionSpace')}}</p><h2 class="mt-2 text-lg font-semibold">{{sites.length === 1 ? sites[0]?.name : `${sites.length} ${t('sites')}`}}</h2><p class="mt-1 text-sm text-stone-500">{{space.used.toLocaleString()}} / {{space.total.toLocaleString()}} {{t('capacityUsed')}} · {{space.available.toLocaleString()}} {{t('capacityAvailable')}}</p><p v-if="space.warnings" class="mt-2 text-sm font-semibold text-amber-700">{{space.warnings}} {{t('areasAboveNinety')}}</p></div><UButton to="/app/sites" color="neutral" variant="outline" trailing-icon="i-lucide-arrow-right">{{t('viewSites')}}</UButton></section>
+    <section class="mt-10"><div class="flex items-end justify-between"><div><p class="eyebrow">{{t('productionFlow')}}</p><h2 class="mt-2 text-xl font-semibold tracking-[-.025em]">{{t('upcomingBatches')}}</h2></div><UButton to="/app/batches" color="neutral" variant="ghost" trailing-icon="i-lucide-arrow-right">{{t('viewAll')}}</UButton></div><div v-if="batchError" class="app-panel mt-4 p-5 text-sm text-red-700">{{t('batchesLoadError')}}</div><div v-else-if="upcoming.length" class="app-panel mt-4 overflow-x-auto"><table class="data-table"><thead><tr><th>{{t('plant')}}</th><th>{{t('expectedReady')}}</th><th class="text-right">{{t('expectedQuantity')}}</th><th>{{t('status')}}</th></tr></thead><tbody><tr v-for="b in upcoming" :key="b.id"><td class="min-w-52 font-medium">{{b.plant_name}}</td><td>{{date(b.expected_ready_at)}}</td><td class="tabular text-right font-semibold">{{b.expected_quantity.toLocaleString()}}</td><td><StatusBadge :status="b.status" /></td></tr></tbody></table></div><div v-else class="app-panel mt-4 p-8 text-center text-sm text-stone-500">{{t('noMatchingBatches')}}</div></section>
+  </template>
+</div></template>

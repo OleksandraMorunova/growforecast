@@ -1,0 +1,8 @@
+<script setup lang="ts">
+import type { Batch, BatchInput, Plant } from '~/types/api';
+useSeoMeta({ title: 'Edit Batch | GrowForecast', robots: 'noindex, nofollow' }); const id = Number(useRoute().params.id), api = useApi();
+const [{ data: batch, error: loadError }, { data: plants }] = await Promise.all([useAsyncData<Batch>(`batch-${id}`, () => api.batch(id)), useAsyncData<Plant[]>('plants-for-edit-batch', () => api.plants())]); const error = ref(''); const saving = ref(false)
+const initial = computed<BatchInput | undefined>(() => batch.value ? { plant_id: batch.value.plant_id, started_quantity: batch.value.started_quantity, current_quantity: batch.value.current_quantity, expected_yield: batch.value.expected_yield, started_at: batch.value.started_at.slice(0, 10), expected_ready_at: batch.value.expected_ready_at.slice(0, 10), status: batch.value.status === 'ready' ? 'ready' : 'growing', notes: batch.value.notes } : undefined);
+async function save(input: BatchInput) { saving.value=true; try { await api.updateBatch(id, input); await navigateTo('/app/batches'); } catch (e) { error.value = apiMessage(e); } finally { saving.value=false } }
+</script>
+<template><div class="app-page"><p class="eyebrow">Production batches</p><h1 class="app-title mt-2">Edit production batch</h1><p v-if="loadError" class="app-panel mt-6 border-red-200 p-5 text-sm text-red-700">Batch could not be loaded.</p><p v-if="error" class="my-4 max-w-3xl rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{error}}</p><BatchForm v-if="initial&&plants" class="mt-7" :plants="plants" :initial="initial" submit-label="Save changes" :busy="saving" @submit="save"/></div></template>
